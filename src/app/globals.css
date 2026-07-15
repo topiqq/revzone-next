@@ -1,0 +1,294 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="light"] {
+  --color-primary: #B8FF2C;
+  --color-accent: #A4FB02;
+  --color-dark: #2F3430;
+
+  --color-background: #F6F5ED;
+  --color-surface: #FFFFFF;
+  --color-surface-soft: #F0EFE6;
+
+  --color-text-primary: #2F3430;
+  --color-text-secondary: #6F746F;
+  --color-text-muted: #9A9D94;
+
+  --color-border: #CFCFC4;
+  --color-divider: #DDDCD3;
+
+  --color-navbar: #F6F5ED;
+  --color-footer: #2F3430;
+
+  --color-button-primary-bg: #B8FF2C;
+  --color-button-primary-text: #2F3430;
+
+  --color-card-bg: #FFFFFF;
+  --color-card-border: #CFCFC4;
+
+  --color-hero-bg: #2F3430;
+  --color-hero-text: #F6F5ED;
+
+  --color-success: #43e97b;
+  --color-error: #ef4444;
+  --color-info: #4facfe;
+}
+
+[data-theme="dark"] {
+  --color-primary: #B8FF2C;
+  --color-accent: #A4FB02;
+  --color-dark: #2F3430;
+
+  --color-background: #1E221F;
+  --color-surface: #2F3430;
+  --color-surface-soft: #3A403B;
+
+  --color-text-primary: #F6F5ED;
+  --color-text-secondary: #CFCFC4;
+  --color-text-muted: #9A9D94;
+
+  --color-border: #4A504B;
+  --color-divider: #3F4540;
+
+  --color-navbar: #1E221F;
+  --color-footer: #161A17;
+
+  --color-button-primary-bg: #B8FF2C;
+  --color-button-primary-text: #2F3430;
+
+  --color-card-bg: #2F3430;
+  --color-card-border: #4A504B;
+
+  --color-hero-bg: #161A17;
+  --color-hero-text: #F6F5ED;
+
+  --color-success: #43e97b;
+  --color-error: #ef4444;
+  --color-info: #4facfe;
+}
+
+@theme inline {
+  --color-background: var(--color-background);
+  --color-foreground: var(--color-text-primary);
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Rajdhani', sans-serif;
+}
+
+/* ========== BASE ========== */
+body {
+  font-family: var(--font-sans);
+  background: var(--color-background);
+  color: var(--color-text-primary);
+  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+}
+
+h1, h2, h3, h4, h5, h6,
+.font-display {
+  font-family: 'Rajdhani', sans-serif;
+}
+
+/* ========== BUTTON SYSTEM ========== */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: var(--color-button-primary-bg);
+  color: var(--color-button-primary-text);
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 14px 24px;
+  border-radius: 10px;
+  border: 1px solid var(--color-button-primary-bg);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-decoration: none;
+}
+.btn-primary:hover {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+.btn-primary:disabled {
+  opacity: 0.7;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 14px 24px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-decoration: none;
+}
+.btn-secondary:hover {
+  border-color: var(--color-primary);
+  color: var(--color-text-primary);
+}
+
+.btn-dark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: var(--color-hero-bg);
+  color: var(--color-hero-text);
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 14px 24px;
+  border-radius: 10px;
+  border: 1px solid var(--color-hero-bg);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-decoration: none;
+}
+.btn-dark:hover {
+  background-color: var(--color-dark);
+  border-color: var(--color-primary);
+}
+
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: var(--color-error);
+  color: white;
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 14px 24px;
+  border-radius: 10px;
+  border: 1px solid var(--color-error);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-decoration: none;
+}
+
+/* ========== BADGE SYSTEM ========== */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--color-primary);
+  color: var(--color-dark);
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 999px;
+}
+
+.badge-outline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 13px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+}
+
+/* ========== CARD SYSTEM ========== */
+.card {
+  background-color: var(--color-card-bg);
+  border: 1px solid var(--color-card-border);
+  border-radius: 18px;
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+.card:hover {
+  box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+}
+
+/* ========== NAVIGATION ========== */
+.nav-link-revzone {
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-text-primary);
+  text-decoration: none;
+  position: relative;
+  transition: color 0.2s ease;
+}
+.nav-link-revzone:hover,
+.nav-link-revzone.active {
+  color: var(--color-primary);
+}
+.nav-link-revzone.active::after {
+  content: "";
+  display: block;
+  height: 3px;
+  background-color: var(--color-primary);
+  margin-top: 6px;
+}
+
+/* ========== HERO OVERLAY ========== */
+.hero-overlay {
+  background: linear-gradient(
+    90deg,
+    rgba(47, 52, 48, 0.92),
+    rgba(47, 52, 48, 0.35)
+  );
+}
+
+/* ========== THEME TRANSITION ========== */
+body,
+.navbar,
+.card,
+.btn-primary,
+.btn-secondary,
+.btn-dark {
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease;
+}
+
+/* ========== SCROLLBAR ========== */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-surface-soft);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-muted);
+}
+
+/* ========== ANIMATIONS ========== */
+@keyframes fadeIn {
+  to { opacity: 1; }
+}
+.animate-fade-in {
+  opacity: 0;
+  animation: fadeIn 0.6s ease forwards;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}

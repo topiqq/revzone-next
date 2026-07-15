@@ -1,0 +1,25 @@
+import { getSession } from "@/lib/auth";
+import { supabaseAdmin } from "@/lib/supabase";
+import { redirect } from "next/navigation";
+import ProfileClient from "./ProfileClient";
+
+export default async function ProfilePage() {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const { data: penulis } = await supabaseAdmin
+    .from("penulis")
+    .select("*")
+    .eq("id_users", session.id)
+    .single();
+
+  return (
+    <ProfileClient
+      initialData={{
+        username: penulis?.username || "",
+        namaLengkap: penulis?.nama_lengkap || "",
+        email: session.email,
+      }}
+    />
+  );
+}
