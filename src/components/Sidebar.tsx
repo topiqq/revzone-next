@@ -48,6 +48,8 @@ export default function Sidebar({ email, role, children }: { email: string; role
         { href: "/dashboard", icon: "bi-speedometer2", label: "Dashboard" },
         { href: "/dashboard/artikel", icon: "bi-file-earmark-text", label: "Artikel" },
         { href: "/dashboard/kategori", icon: "bi-tags", label: "Kategori" },
+        { href: "/dashboard/reviews", icon: "bi-star", label: "Reviews" },
+        { href: "/dashboard/specs", icon: "bi-car-front", label: "Specs Mobil" },
         { href: "/dashboard/penulis", icon: "bi-person-circle", label: "Penulis" },
         { href: "/dashboard/users", icon: "bi-people", label: "Users" },
         { href: "/dashboard/settings", icon: "bi-gear", label: "Pengaturan" },

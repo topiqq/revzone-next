@@ -11,6 +11,8 @@ export default async function PenulisPage() {
     id: p.id,
     username: p.username,
     namaLengkap: p.nama_lengkap,
+    bio: p.bio,
+    avatar: p.avatar,
   }));
 
   return <PenulisClient initialData={penulisData} />;

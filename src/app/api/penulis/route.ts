@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { username, namaLengkap } = await req.json();
+    const { username, namaLengkap, bio, avatar } = await req.json();
 
     const { data: existing } = await supabaseAdmin
       .from("penulis")
@@ -33,7 +33,7 @@ export async function POST(req: Request) {
 
     const { data, error } = await supabaseAdmin
       .from("penulis")
-      .insert({ username, nama_lengkap: namaLengkap, id_users: session.id })
+      .insert({ username, nama_lengkap: namaLengkap, bio: bio || null, avatar: avatar || null, id_users: session.id })
       .select()
       .single();
 
@@ -51,10 +51,10 @@ export async function PUT(req: Request) {
   }
 
   try {
-    const { id, username, namaLengkap } = await req.json();
+    const { id, username, namaLengkap, bio, avatar } = await req.json();
     const { data, error } = await supabaseAdmin
       .from("penulis")
-      .update({ username, nama_lengkap: namaLengkap })
+      .update({ username, nama_lengkap: namaLengkap, bio: bio || null, avatar: avatar || null })
       .eq("id", id)
       .select()
       .single();

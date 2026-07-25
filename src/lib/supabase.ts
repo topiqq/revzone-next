@@ -8,4 +8,4 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 export const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-export type Tables = "users" | "kategori_artikel" | "penulis" | "artikel";
+export type Tables = "users" | "kategori_artikel" | "penulis" | "artikel" | "reviews" | "specs_mobil";

@@ -18,6 +18,8 @@ export default function Navbar({ session }: { session: SessionUser | null }) {
           <ul className="flex items-center gap-1 list-none">
             <NavItem href="/" active={pathname === "/"}>Home</NavItem>
             <NavItem href={session ? "/artikel/tulis" : "/login"} active={pathname === "/artikel/tulis"}>Mulai Menulis</NavItem>
+            <NavItem href="/kalkulator-kredit" active={pathname === "/kalkulator-kredit"}>Kalkulator</NavItem>
+            <NavItem href="/specs" active={pathname.startsWith("/specs")}>Specs</NavItem>
             <NavItem href="/tentang-kami" active={pathname === "/tentang-kami"}>Tentang Kami</NavItem>
             {session && <NavItem href="/dashboard" active={pathname.startsWith("/dashboard")}>Dashboard</NavItem>}
           </ul>

@@ -242,6 +242,60 @@ h1, h2, h3, h4, h5, h6,
   margin-top: 6px;
 }
 
+/* ========== TELEMETRY / DATA DISPLAY ========== */
+.font-mono-stat {
+  font-family: 'Orbitron', sans-serif;
+}
+
+.bg-grid-pattern {
+  background-image:
+    linear-gradient(rgba(184, 255, 44, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(184, 255, 44, 0.07) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.lcd-digit {
+  font-family: 'Orbitron', sans-serif;
+  background-color: #0b0c0d;
+  color: var(--color-primary);
+  text-shadow: 0 0 12px rgba(184, 255, 44, 0.55);
+  border: 1px solid rgba(184, 255, 44, 0.25);
+}
+
+/* ========== CATEGORY CHIP NAV ========== */
+.chip-nav {
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 12px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  transition: all 0.2s ease;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+.chip-nav:hover {
+  border-color: var(--color-primary);
+  color: var(--color-text-primary);
+}
+.chip-nav.active {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-dark);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* ========== HERO OVERLAY ========== */
 .hero-overlay {
   background: linear-gradient(

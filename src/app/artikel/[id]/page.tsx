@@ -4,8 +4,10 @@ import { notFound } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SearchSidebar from "@/components/SearchSidebar";
+import TrendingWidget from "@/components/TrendingWidget";
+import ViewTracker from "@/components/ViewTracker";
 import Link from "next/link";
-import { formatDate, getImageUrl } from "@/lib/utils";
+import { formatDate, getImageUrl, stripHtml, truncate, readingTime } from "@/lib/utils";
 
 export default async function ArtikelDetailPage({
   params,
@@ -25,7 +27,7 @@ export default async function ArtikelDetailPage({
 
   const { data: relatedArticles } = await supabase
     .from("artikel")
-    .select("id, judul")
+    .select("id, judul, gambar, hari_tanggal, isi_artikel, kategori:kategori_artikel(nama_kategori)")
     .eq("id_kategori", artikel.id_kategori)
     .neq("id", artikel.id)
     .order("hari_tanggal", { ascending: false })
@@ -58,7 +60,10 @@ export default async function ArtikelDetailPage({
             </h1>
 
             <div className="text-sm text-[var(--color-text-muted)] mb-6 pb-4 border-b border-[var(--color-divider)] font-display tracking-wide">
-              Dipublikasikan oleh <span className="font-semibold text-[var(--color-text-secondary)]">{artikel.penulis?.nama_lengkap || "N/A"}</span>
+              Dipublikasikan oleh{" "}
+              <Link href={`/penulis/${artikel.penulis?.id}`} className="font-semibold text-[var(--color-text-secondary)] no-underline hover:text-[var(--color-primary)] transition-colors">
+                {artikel.penulis?.nama_lengkap || "N/A"}
+              </Link>
               <span className="mx-2">|</span>
               {formatDate(artikel.hari_tanggal)}
             </div>
@@ -90,25 +95,65 @@ export default async function ArtikelDetailPage({
                 Artikel Terkait
               </h3>
               {relatedArticles && relatedArticles.length > 0 ? (
-                <ul className="list-none">
+                <div className="space-y-3">
                   {relatedArticles.map((related) => (
-                    <li key={related.id} className="mb-2">
-                      <Link
-                        href={`/artikel/${related.id}`}
-                        className="font-display font-semibold text-sm tracking-wide text-[var(--color-text-secondary)] no-underline px-3 py-2 rounded-[10px] block transition-all duration-200 hover:bg-[var(--color-primary)] hover:text-[var(--color-dark)]"
-                      >
-                        {related.judul}
-                      </Link>
-                    </li>
+                    <Link key={related.id} href={`/artikel/${related.id}`} className="flex gap-3 items-start no-underline group">
+                      <div className="w-16 h-12 rounded-[6px] shrink-0 overflow-hidden bg-gradient-to-br from-[#2b2f33] to-[#0e1012] flex items-center justify-center text-[var(--color-text-muted)]">
+                        {related.gambar ? (
+                          <img src={getImageUrl(related.gambar) || ""} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="font-display font-semibold text-sm text-[var(--color-text-primary)] leading-snug line-clamp-2 group-hover:text-[var(--color-primary)] transition-colors">{related.judul}</h4>
+                        <span className="text-[10px] font-display text-[var(--color-text-muted)] uppercase tracking-wider mt-1 block">{formatDate(related.hari_tanggal)}</span>
+                      </div>
+                    </Link>
                   ))}
-                </ul>
+                </div>
               ) : (
                 <p className="text-[var(--color-text-muted)]">Tidak ada artikel terkait.</p>
               )}
             </div>
+
+            <TrendingWidget />
           </div>
         </div>
+
+        {/* Related articles bottom section */}
+        {relatedArticles && relatedArticles.length > 1 && (
+          <section className="mt-12 max-w-6xl mx-auto px-4">
+            <div className="border-t border-[var(--color-divider)] pt-10">
+              <h2 className="font-display font-bold text-2xl text-[var(--color-text-primary)] mb-8 tracking-wide">Artikel Terkait Lainnya</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                {relatedArticles.slice(0, 4).map((related) => (
+                  <Link key={related.id} href={`/artikel/${related.id}`} className="bg-[var(--color-hero-bg)] border border-[var(--color-border)] rounded-[10px] overflow-hidden no-underline group hover:-translate-y-1.5 transition-all duration-300 hover:border-[var(--color-primary)]/35">
+                    <div className="h-[140px] bg-gradient-to-br from-[#2b2f33] to-[#0e1012] overflow-hidden">
+                      {related.gambar ? (
+                        <img src={getImageUrl(related.gambar) || ""} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-[var(--color-text-muted)]">
+                          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-4">
+                      <span className="font-display font-bold text-[10px] tracking-widest uppercase text-[var(--color-primary)]">
+                        {Array.isArray(related.kategori) ? related.kategori[0]?.nama_kategori : (related.kategori as { nama_kategori: string } | null)?.nama_kategori || "Editorial"}
+                      </span>
+                      <h3 className="font-display font-semibold text-sm text-white mt-1.5 leading-snug line-clamp-2">{related.judul}</h3>
+                      <span className="text-[10px] font-display text-[var(--color-text-muted)] uppercase tracking-wider mt-2 block">{formatDate(related.hari_tanggal)} · {readingTime(related.isi_artikel)} min</span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
       </div>
+      <ViewTracker artikelId={artikel.id} />
       <Footer />
     </>
   );

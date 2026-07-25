@@ -1,30 +1,109 @@
-import { supabase } from "@/lib/supabase";
+import { supabase, supabaseAdmin } from "@/lib/supabase";
 import { getSession } from "@/lib/auth";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import Link from "next/link";
-import { stripHtml, truncate, formatDate, getImageUrl } from "@/lib/utils";
+import { stripHtml, truncate, formatDate, getImageUrl, readingTime } from "@/lib/utils";
 
 type SearchParams = Promise<{ [key: string]: string | undefined }>;
+
+type ArticleRow = {
+  id: number;
+  judul: string;
+  isi_artikel: string | null;
+  gambar: string | null;
+  hari_tanggal: string;
+  kategori: { nama_kategori: string } | null;
+  penulis: { nama_lengkap: string } | null;
+};
+
+function ScoreGauge({ score }: { score: number }) {
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (score / 100) * circumference;
+  return (
+    <div className="relative w-[110px] h-[110px]">
+      <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
+        <circle cx="50" cy="50" r={radius} fill="none" stroke="var(--color-border)" strokeWidth="7" />
+        <circle
+          cx="50"
+          cy="50"
+          r={radius}
+          fill="none"
+          stroke="var(--color-primary)"
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="font-mono-stat text-2xl leading-none text-[var(--color-text-primary)]">{(score / 10).toFixed(1)}</span>
+        <span className="text-[9px] font-display tracking-widest text-[var(--color-text-muted)] uppercase mt-1">Score</span>
+      </div>
+    </div>
+  );
+}
 
 export default async function HomePage(props: { searchParams: SearchParams }) {
   const searchParams = await props.searchParams;
   const session = await getSession();
   const filterCategoryId = searchParams.category || null;
 
-  const { data: articles } = await supabase
+  // Unfiltered latest feed — powers the hero pick and the trending rail,
+  // so those always reflect the newest desk activity regardless of category filter.
+  const { data: heroFeed, count: articleCount } = await supabase
     .from("artikel")
     .select("*, kategori:kategori_artikel(nama_kategori), penulis!inner(nama_lengkap)", { count: "exact" })
     .order("hari_tanggal", { ascending: false })
-    .limit(6);
+    .limit(8);
 
   const { data: categories } = await supabase
     .from("kategori_artikel")
     .select("*")
     .order("nama_kategori", { ascending: true });
 
-  const firstArticle = articles?.[0];
-  const newsArticles = articles?.slice(0, 3) || [];
+  const { count: authorCount } = await supabase
+    .from("penulis")
+    .select("id", { count: "exact", head: true });
+
+  // Filterable feed for the main content sections.
+  let bodyQuery = supabase
+    .from("artikel")
+    .select("*, kategori:kategori_artikel(nama_kategori), penulis!inner(nama_lengkap)")
+    .order("hari_tanggal", { ascending: false })
+    .limit(9);
+  if (filterCategoryId) bodyQuery = bodyQuery.eq("id_kategori", filterCategoryId);
+  const { data: bodyFeed } = await bodyQuery;
+
+  const firstArticle = heroFeed?.[0] as ArticleRow | undefined;
+
+  const { data: trendingFeed } = await supabase
+    .from("artikel")
+    .select("*, kategori:kategori_artikel(nama_kategori), penulis!inner(nama_lengkap)")
+    .order("views", { ascending: false })
+    .limit(3);
+  const trendingArticles = (trendingFeed || heroFeed?.slice(0, 3) || []) as ArticleRow[];
+
+  // Keep the hero pick out of the body sections to avoid showing it twice
+  // when no category filter is active.
+  const bodyArticles = ((bodyFeed || []) as ArticleRow[]).filter((a) => a.id !== firstArticle?.id);
+  const featuredNews = bodyArticles[0];
+  const sideNews = bodyArticles[1];
+  const gridNews = bodyArticles.slice(2, 5);
+  const quickReads = bodyArticles.slice(5, 9);
+  const longform = bodyArticles[1] || bodyArticles[0];
+
+  const odometerDigits = String(articleCount ?? 0).padStart(5, "0").split("");
+  const activeCategoryName = filterCategoryId
+    ? categories?.find((c) => String(c.id) === filterCategoryId)?.nama_kategori
+    : null;
+
+  const { data: reviews } = await supabaseAdmin
+    .from("reviews")
+    .select("*")
+    .order("skor", { ascending: false })
+    .limit(3);
 
   return (
     <>
@@ -59,29 +138,45 @@ export default async function HomePage(props: { searchParams: SearchParams }) {
             )}
           </div>
 
-          {/* Hero Mid - Car Art */}
-          <div className="relative overflow-hidden bg-gradient-to-br from-[#2b2f33] via-[#0e1012] to-[#1a1d1f]">
-            <svg className="w-full h-full" viewBox="0 0 700 500" preserveAspectRatio="xMidYMid slice">
-              <defs>
-                <linearGradient id="carGrad" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#3a4045"/>
-                  <stop offset="55%" stopColor="#101214"/>
-                  <stop offset="100%" stopColor="#1c2023"/>
-                </linearGradient>
-              </defs>
-              <rect width="700" height="500" fill="url(#carGrad)"/>
-              <ellipse cx="350" cy="470" rx="340" ry="26" fill="#000" opacity="0.4"/>
-              <path d="M60 340 C140 300 220 260 330 250 C430 242 520 250 610 300 C630 315 640 330 636 345 L600 360 L520 360 C500 330 460 320 430 340 L260 340 C240 315 200 310 175 335 L70 360 Z" fill="#22262a" stroke="#3a4045" strokeWidth="2"/>
-              <path d="M210 260 C250 220 300 200 350 200 C395 200 430 215 455 245 L430 250 C400 225 360 220 330 232 C300 244 275 255 255 262 Z" fill="#181b1e"/>
-              <circle cx="180" cy="358" r="46" fill="#0b0c0d" stroke="#2c3034" strokeWidth="6"/>
-              <circle cx="180" cy="358" r="18" fill="#3a4045"/>
-              <circle cx="520" cy="358" r="46" fill="#0b0c0d" stroke="#2c3034" strokeWidth="6"/>
-              <circle cx="520" cy="358" r="18" fill="#3a4045"/>
-              <rect x="560" y="288" width="55" height="10" rx="5" fill="#B8FF2C" opacity="0.9"/>
-              <rect x="558" y="300" width="45" height="6" rx="3" fill="#B8FF2C" opacity="0.5"/>
-              <line x1="0" y1="410" x2="700" y2="410" stroke="#2c3034" strokeWidth="2"/>
-              <line x1="0" y1="440" x2="700" y2="440" stroke="#22262a" strokeWidth="1"/>
-            </svg>
+          {/* Hero Mid - Live Odometer Panel */}
+          <div className="relative overflow-hidden bg-[#12140f] bg-grid-pattern">
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/30 pointer-events-none" />
+            <div className="relative h-full flex flex-col justify-between p-10 lg:p-12">
+              <div className="flex items-center justify-between">
+                <span className="font-display font-bold text-[11px] tracking-[0.2em] uppercase text-[var(--color-text-muted)] flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-[var(--color-primary)] animate-pulse"></span>
+                  Live Newsroom Feed
+                </span>
+                <span className="font-mono-stat text-[11px] tracking-widest text-[var(--color-primary)]">RZ-01</span>
+              </div>
+
+              <div>
+                <span className="font-display font-bold text-[11px] tracking-[0.2em] uppercase text-[var(--color-text-muted)] block mb-3">
+                  Stories Published
+                </span>
+                <div className="flex gap-1.5">
+                  {odometerDigits.map((d, i) => (
+                    <span
+                      key={i}
+                      className="lcd-digit w-11 h-16 md:w-12 md:h-[4.5rem] rounded-md flex items-center justify-center font-bold text-2xl md:text-3xl"
+                    >
+                      {d}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 mt-8">
+                  <div className="rounded-lg border border-white/10 bg-white/5 px-4 py-3">
+                    <div className="font-mono-stat text-xl text-white">{String(categories?.length ?? 0).padStart(2, "0")}</div>
+                    <div className="text-[10px] font-display uppercase tracking-widest text-[var(--color-text-muted)] mt-1">Categories</div>
+                  </div>
+                  <div className="rounded-lg border border-white/10 bg-white/5 px-4 py-3">
+                    <div className="font-mono-stat text-xl text-white">{String(authorCount ?? 0).padStart(2, "0")}</div>
+                    <div className="text-[10px] font-display uppercase tracking-widest text-[var(--color-text-muted)] mt-1">Contributors</div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Hero Right - Trending */}
@@ -90,7 +185,7 @@ export default async function HomePage(props: { searchParams: SearchParams }) {
               <svg width="18" height="14" viewBox="0 0 18 14" fill="none"><path d="M0 4H10L7 0H18L10 14H0L3 8H0L0 4Z" fill="currentColor"/></svg>
               Trending
             </span>
-            {articles?.slice(0, 3).map((a) => (
+            {trendingArticles.map((a) => (
               <Link key={a.id} href={`/artikel/${a.id}`} className="flex gap-3.5 items-start py-4 border-b border-[var(--color-divider)] first:pt-0 no-underline group">
                 <div className="w-[78px] h-[58px] rounded-[6px] shrink-0 bg-gradient-to-br from-[#2b2f33] to-[#0e1012] overflow-hidden flex items-center justify-center text-[var(--color-text-muted)]">
                   {a.gambar ? (
@@ -102,12 +197,12 @@ export default async function HomePage(props: { searchParams: SearchParams }) {
                 <div className="min-w-0">
                   <h4 className="font-display font-semibold text-sm text-[var(--color-text-primary)] leading-tight mb-1.5 line-clamp-2 group-hover:text-[var(--color-primary)] transition-colors">{a.judul}</h4>
                   <span className="text-[10px] font-display tracking-wider text-[var(--color-text-muted)] uppercase">
-                    {a.penulis ? (a.penulis as { nama_lengkap: string }).nama_lengkap : "Anonim"}
+                    {a.penulis ? a.penulis.nama_lengkap : "Anonim"}
                   </span>
                 </div>
               </Link>
             ))}
-            <Link href="/?section=news" className="font-display font-semibold text-xs tracking-wider uppercase text-[var(--color-primary)] mt-5 inline-flex items-center gap-2">
+            <Link href="#latest-news" className="font-display font-semibold text-xs tracking-wider uppercase text-[var(--color-primary)] mt-5 inline-flex items-center gap-2">
               View All Articles
               <svg width="14" height="10" viewBox="0 0 16 12" fill="none" stroke="currentColor" strokeWidth="2"><line x1="0" y1="6" x2="14" y2="6"/><polyline points="9 1 14 6 9 11"/></svg>
             </Link>
@@ -115,8 +210,20 @@ export default async function HomePage(props: { searchParams: SearchParams }) {
         </div>
       </section>
 
+      {/* CATEGORY STRIP */}
+      <div className="sticky top-16 z-40 border-b border-[var(--color-border)] bg-[var(--color-surface)]">
+        <div className="max-w-[1400px] mx-auto px-8 py-4 flex items-center gap-2.5 overflow-x-auto no-scrollbar">
+          <Link href="/" className={`chip-nav ${!filterCategoryId ? "active" : ""}`}>All</Link>
+          {categories?.map((c) => (
+            <Link key={c.id} href={`/?category=${c.id}`} className={`chip-nav ${filterCategoryId === String(c.id) ? "active" : ""}`}>
+              {c.nama_kategori}
+            </Link>
+          ))}
+        </div>
+      </div>
+
       {/* LATEST NEWS */}
-      <section className="py-24">
+      <section id="latest-news" className="py-24 scroll-mt-32">
         <div className="max-w-[1400px] mx-auto px-8">
           <div className="flex justify-between items-end gap-6 flex-wrap mb-12">
             <div>
@@ -124,38 +231,96 @@ export default async function HomePage(props: { searchParams: SearchParams }) {
                 <svg width="18" height="14" viewBox="0 0 18 14" fill="none"><path d="M0 4H10L7 0H18L10 14H0L3 8H0L0 4Z" fill="currentColor"/></svg>
                 Fresh Off The Line
               </span>
-              <h2 className="font-display font-bold text-3xl text-[var(--color-text-primary)]">Latest News</h2>
+              <h2 className="font-display font-bold text-3xl text-[var(--color-text-primary)]">
+                {activeCategoryName ? activeCategoryName : "Latest News"}
+              </h2>
             </div>
             <p className="text-sm text-[var(--color-text-secondary)] max-w-[360px] leading-relaxed">The stories shaping the industry this week — from the track to the showroom floor.</p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
-            {newsArticles.length > 0 ? newsArticles.map((a) => (
-              <Link key={a.id} href={`/artikel/${a.id}`} className="bg-[var(--color-hero-bg)] border border-white/10 rounded-[10px] overflow-hidden no-underline group hover:-translate-y-1.5 transition-all duration-300 hover:border-[var(--color-primary)]/35">
-                <div className="h-[180px] bg-gradient-to-br from-[#2b2f33] to-[#0e1012] overflow-hidden">
-                  {a.gambar ? (
-                    <img src={getImageUrl(a.gambar) || ""} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-[var(--color-text-muted)]">
-                      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-                    </div>
+          {bodyArticles.length > 0 ? (
+            <>
+              {/* Featured pair */}
+              {(featuredNews || sideNews) && (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-7 mb-7">
+                  {featuredNews && (
+                    <Link
+                      href={`/artikel/${featuredNews.id}`}
+                      className="lg:col-span-2 relative rounded-[14px] overflow-hidden min-h-[420px] bg-gradient-to-br from-[#2b2f33] to-[#0e1012] flex items-end p-10 no-underline group"
+                    >
+                      {featuredNews.gambar && (
+                        <img src={getImageUrl(featuredNews.gambar) || ""} alt="" className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/90"></div>
+                      <div className="relative z-10">
+                        <span className="font-display font-bold text-[10px] tracking-widest uppercase text-[var(--color-primary)]">
+                          {featuredNews.kategori?.nama_kategori || "Editorial"} · {readingTime(featuredNews.isi_artikel)} Min Read
+                        </span>
+                        <h3 className="font-display font-bold text-2xl text-white mt-2 mb-2.5 max-w-[480px] leading-tight group-hover:text-[var(--color-primary)] transition-colors">
+                          {featuredNews.judul}
+                        </h3>
+                        <p className="text-sm text-[var(--color-text-muted)] max-w-[440px] leading-relaxed">
+                          {truncate(stripHtml(featuredNews.isi_artikel || ""), 120)}
+                        </p>
+                      </div>
+                    </Link>
+                  )}
+                  {sideNews && (
+                    <Link
+                      href={`/artikel/${sideNews.id}`}
+                      className="relative rounded-[14px] overflow-hidden min-h-[420px] bg-gradient-to-br from-[#2b2f33] to-[#0e1012] flex items-end p-8 no-underline group"
+                    >
+                      {sideNews.gambar && (
+                        <img src={getImageUrl(sideNews.gambar) || ""} alt="" className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/90"></div>
+                      <div className="relative z-10">
+                        <span className="font-display font-bold text-[10px] tracking-widest uppercase text-[var(--color-primary)]">
+                          {sideNews.kategori?.nama_kategori || "Editorial"}
+                        </span>
+                        <h3 className="font-display font-semibold text-lg text-white mt-2 leading-tight line-clamp-3 group-hover:text-[var(--color-primary)] transition-colors">
+                          {sideNews.judul}
+                        </h3>
+                      </div>
+                    </Link>
                   )}
                 </div>
-                <div className="p-6">
-                  <span className="font-display font-bold text-[10px] tracking-widest uppercase text-[var(--color-primary)]">
-                    {a.kategori ? (a.kategori as { nama_kategori: string }).nama_kategori : "Editorial"}
-                  </span>
-                  <h3 className="font-display font-semibold text-lg text-white mt-2.5 mb-3 leading-tight line-clamp-2">{a.judul}</h3>
-                  <div className="flex justify-between text-[11px] font-display tracking-wider text-[var(--color-text-muted)] uppercase">
-                    <span>{(a.penulis as { nama_lengkap: string })?.nama_lengkap || "Anonim"}</span>
-                    <span>{a.hari_tanggal ? formatDate(a.hari_tanggal) : ""}</span>
-                  </div>
+              )}
+
+              {/* Regular grid */}
+              {gridNews.length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-7">
+                  {gridNews.map((a) => (
+                    <Link key={a.id} href={`/artikel/${a.id}`} className="bg-[var(--color-hero-bg)] border border-white/10 rounded-[10px] overflow-hidden no-underline group hover:-translate-y-1.5 transition-all duration-300 hover:border-[var(--color-primary)]/35">
+                      <div className="h-[180px] bg-gradient-to-br from-[#2b2f33] to-[#0e1012] overflow-hidden">
+                        {a.gambar ? (
+                          <img src={getImageUrl(a.gambar) || ""} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-[var(--color-text-muted)]">
+                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                          </div>
+                        )}
+                      </div>
+                      <div className="p-6">
+                        <span className="font-display font-bold text-[10px] tracking-widest uppercase text-[var(--color-primary)]">
+                          {a.kategori?.nama_kategori || "Editorial"}
+                        </span>
+                        <h3 className="font-display font-semibold text-lg text-white mt-2.5 mb-3 leading-tight line-clamp-2">{a.judul}</h3>
+                        <div className="flex justify-between text-[11px] font-display tracking-wider text-[var(--color-text-muted)] uppercase">
+                          <span>{a.penulis?.nama_lengkap || "Anonim"}</span>
+                          <span>{a.hari_tanggal ? formatDate(a.hari_tanggal) : ""}</span>
+                        </div>
+                      </div>
+                    </Link>
+                  ))}
                 </div>
-              </Link>
-            )) : (
-              <div className="col-span-full text-center py-16 text-[var(--color-text-muted)] font-display">Belum ada artikel.</div>
-            )}
-          </div>
+              )}
+            </>
+          ) : (
+            <div className="text-center py-16 text-[var(--color-text-muted)] font-display">
+              {activeCategoryName ? `Belum ada artikel untuk kategori ${activeCategoryName}.` : "Belum ada artikel."}
+            </div>
+          )}
         </div>
       </section>
 
@@ -173,27 +338,13 @@ export default async function HomePage(props: { searchParams: SearchParams }) {
             <p className="text-sm text-[var(--color-text-secondary)] max-w-[360px] leading-relaxed">Every car, put through the same battery of track, road and daily-driver tests.</p>
           </div>
 
-          <div>
-            {[
-              { name: "GT-Series Track Coupe", spec: "Rear-wheel · 3.9L Twin-Turbo · 510 HP", score: 94 },
-              { name: "Sport Sedan CS", spec: "Rear-wheel · 3.0L Inline-6 · 460 HP", score: 91 },
-              { name: "Z-Class Performance Coupe", spec: "Rear-wheel · 6.2L V8 · 670 HP", score: 90 },
-            ].map((r, i) => (
-              <div key={i} className={`grid grid-cols-[120px_1fr_auto_160px] items-center gap-7 py-6 ${i === 0 ? "border-t border-white/10" : ""} border-b border-white/10`}>
-                <div className="w-[120px] h-20 rounded-[8px] bg-gradient-to-br from-[#2b2f33] to-[#0e1012] overflow-hidden flex items-center justify-center text-[var(--color-text-muted)]">
-                  <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-                </div>
-                <div>
-                  <h3 className="font-display font-semibold text-lg text-[var(--color-text-primary)] leading-tight mb-1">{r.name}</h3>
-                  <span className="text-sm text-[var(--color-text-muted)]">{r.spec}</span>
-                </div>
-                <div className="text-center">
-                  <div className="font-display font-bold text-2xl text-[var(--color-primary)]">{r.score / 10}</div>
-                  <div className="text-[9px] font-display tracking-widest text-[var(--color-text-muted)] uppercase">Score</div>
-                </div>
-                <div className="w-full h-1.5 bg-[var(--color-surface)] rounded-full overflow-hidden">
-                  <div className="h-full bg-[var(--color-primary)] rounded-full" style={{ width: `${r.score}%` }}></div>
-                </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-7">
+            {(reviews && reviews.length > 0 ? reviews : []).map((r) => (
+              <div key={r.id} className="card p-8 flex flex-col items-center text-center">
+                <ScoreGauge score={r.skor} />
+                <h3 className="font-display font-bold text-xl text-[var(--color-text-primary)] mt-5 mb-1.5 leading-tight">{r.nama_mobil}</h3>
+                <span className="text-sm text-[var(--color-text-muted)] mb-5">{r.spesifikasi}</span>
+                <span className="badge-outline">{r.verdict}</span>
               </div>
             ))}
           </div>
@@ -215,47 +366,68 @@ export default async function HomePage(props: { searchParams: SearchParams }) {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-10">
-            <Link href={articles?.[0] ? `/artikel/${articles[0].id}` : "#"} className="relative rounded-[14px] overflow-hidden min-h-[420px] bg-gradient-to-br from-[#2b2f33] to-[#0e1012] flex items-end p-10 no-underline group">
-              <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/95"></div>
-              <div className="relative z-10">
-                <span className="font-display font-bold text-[10px] tracking-widest uppercase text-[var(--color-primary)]">
-                  Feature · 14 Min Read
-                </span>
-                <h3 className="font-display font-bold text-2xl text-white mt-2 mb-2.5 max-w-[480px] leading-tight group-hover:text-[var(--color-primary)] transition-colors">
-                  {articles?.[1]?.judul || "What a Decade of Turbo Downsizing Actually Cost Us"}
-                </h3>
-                <p className="text-sm text-[var(--color-text-muted)] max-w-[440px] leading-relaxed">
-                  {articles?.[1]
-                    ? truncate(stripHtml(articles[1].isi_artikel || ""), 120)
-                    : "Smaller engines, bigger numbers — but something was lost along the way."}
-                </p>
+            {longform ? (
+              <Link href={`/artikel/${longform.id}`} className="relative rounded-[14px] overflow-hidden min-h-[420px] bg-gradient-to-br from-[#2b2f33] to-[#0e1012] flex items-end p-10 no-underline group">
+                {longform.gambar && (
+                  <img src={getImageUrl(longform.gambar) || ""} alt="" className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/95"></div>
+                <div className="relative z-10">
+                  <span className="font-display font-bold text-[10px] tracking-widest uppercase text-[var(--color-primary)]">
+                    Feature · {readingTime(longform.isi_artikel)} Min Read
+                  </span>
+                  <h3 className="font-display font-bold text-2xl text-white mt-2 mb-2.5 max-w-[480px] leading-tight group-hover:text-[var(--color-primary)] transition-colors">
+                    {longform.judul}
+                  </h3>
+                  <p className="text-sm text-[var(--color-text-muted)] max-w-[440px] leading-relaxed">
+                    {truncate(stripHtml(longform.isi_artikel || ""), 120)}
+                  </p>
+                </div>
+              </Link>
+            ) : (
+              <div className="rounded-[14px] min-h-[420px] bg-[var(--color-surface-soft)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-text-muted)] font-display">
+                Belum ada artikel unggulan.
               </div>
-            </Link>
+            )}
 
             <div className="flex flex-col gap-0.5">
-              {[
-                { num: "01", title: "How to Read a Dyno Chart" },
-                { num: "02", title: "Track Day Prep Checklist" },
-                { num: "03", title: "Understanding Turbo Lag" },
-                { num: "04", title: "Choosing Your First Track Tire" },
-              ].map((g) => (
-                <div key={g.num} className="flex items-center justify-between gap-4 p-5 bg-[var(--color-surface-soft)] border border-[var(--color-border)] rounded-[8px] transition-all duration-200 hover:border-[var(--color-primary)]/35 cursor-pointer">
-                  <span className="font-display font-bold text-sm text-[var(--color-primary)] w-7">{g.num}</span>
-                  <h4 className="font-display font-semibold text-base text-[var(--color-text-primary)] flex-1">{g.title}</h4>
-                  <svg width="14" height="10" viewBox="0 0 16 12" fill="none" stroke="currentColor" strokeWidth="2" className="text-[var(--color-text-muted)]"><line x1="0" y1="6" x2="14" y2="6"/><polyline points="9 1 14 6 9 11"/></svg>
+              {quickReads.length > 0 ? quickReads.map((a) => (
+                <Link
+                  key={a.id}
+                  href={`/artikel/${a.id}`}
+                  className="flex items-center justify-between gap-4 p-5 bg-[var(--color-surface-soft)] border border-[var(--color-border)] rounded-[8px] transition-all duration-200 hover:border-[var(--color-primary)]/35 no-underline group"
+                >
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-display font-bold uppercase tracking-widest text-[var(--color-primary)]">
+                      {a.kategori?.nama_kategori || "Editorial"}
+                    </span>
+                    <h4 className="font-display font-semibold text-base text-[var(--color-text-primary)] mt-1 truncate group-hover:text-[var(--color-primary)] transition-colors">
+                      {a.judul}
+                    </h4>
+                  </div>
+                  <span className="shrink-0 text-[11px] font-display text-[var(--color-text-muted)] uppercase tracking-wider">
+                    {readingTime(a.isi_artikel)} min
+                  </span>
+                </Link>
+              )) : (
+                <div className="flex-1 flex items-center justify-center p-8 text-sm text-[var(--color-text-muted)] font-display bg-[var(--color-surface-soft)] border border-[var(--color-border)] rounded-[8px]">
+                  More reads coming soon.
                 </div>
-              ))}
+              )}
             </div>
           </div>
         </div>
       </section>
 
       {/* NEWSLETTER */}
-      <section className="bg-[var(--color-primary)] py-20">
-        <div className="max-w-[1400px] mx-auto px-8 flex justify-between items-center gap-8 flex-wrap">
+      <section className="relative bg-[var(--color-primary)] py-20 overflow-hidden">
+        <svg className="absolute -right-10 -top-10 opacity-10 pointer-events-none" width="360" height="280" viewBox="0 0 18 14" fill="none">
+          <path d="M0 4H10L7 0H18L10 14H0L3 8H0L0 4Z" fill="var(--color-dark)"/>
+        </svg>
+        <div className="relative max-w-[1400px] mx-auto px-8 flex justify-between items-center gap-8 flex-wrap">
           <div>
-            <h2 className="font-display font-bold text-3xl text-[var(--color-dark)] max-w-[480px]">Get the Inside Line</h2>
-            <p className="text-sm text-[var(--color-dark)]/75 mt-2.5 max-w-[440px]">One email a week. New reviews, feature drops and the odd hot take from the garage.</p>
+            <h2 className="font-display font-bold text-3xl text-[var(--color-dark)] max-w-[480px]">Join The Revzone Garage</h2>
+            <p className="text-sm text-[var(--color-dark)]/75 mt-2.5 max-w-[440px]">Dapatkan insight otomotif terbaru, review kendaraan, dan tren industri langsung ke inbox kamu.</p>
           </div>
           <form className="flex" action="#">
             <input type="email" placeholder="you@email.com" className="px-5 py-4 border-2 border-[var(--color-dark)] border-r-0 bg-[var(--color-background)] font-sans text-sm w-[280px] outline-none text-[var(--color-text-primary)]" />

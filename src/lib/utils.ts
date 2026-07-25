@@ -22,3 +22,8 @@ export function getImageUrl(filename: string | null): string | null {
   if (!filename) return null;
   return `${STORAGE_URL}/${filename}`;
 }
+
+export function readingTime(html: string | null): number {
+  const words = stripHtml(html || "").trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(words / 200));
+}
